@@ -797,7 +797,13 @@ function path(a,b){const g=new Array(NODES.length).fill(1e9),prev=new Array(NODE
 
 /* =================================================================== entities */
 const ents=new Map();let me=null;
-const DIFF=[{re:[.45,.7],err:.08,turn:4.5,hd:.18,fov:1.25,scan:.18,tap:0},{re:[.26,.4],err:.04,turn:7.5,hd:.38,fov:1.4,scan:.12,tap:0},{re:[.24,.36],err:.034,turn:8.5,hd:.44,fov:1.45,scan:.11,tap:1},{re:[.11,.18],err:.011,turn:16,hd:.74,fov:1.7,scan:.07,tap:1},{re:[.07,.12],err:.005,turn:24,hd:.88,fov:1.95,scan:.045,tap:1}];
+// re: reaction time (s) · err: opening aim error · dec: share of aim error left after 1 s (higher = sloppier)
+// wob: aim error added by every shot · rof: delay multiplier between shots · hd: headshot chance · fov: field of view (rad)
+const DIFF=[{re:[.7,1.05],err:.1,dec:.6,wob:.045,rof:1.9,turn:3.6,hd:.12,fov:1.15,scan:.22,tap:0},
+  {re:[.42,.62],err:.06,dec:.45,wob:.028,rof:1.45,turn:6,hd:.28,fov:1.3,scan:.15,tap:0},
+  {re:[.3,.44],err:.04,dec:.3,wob:.014,rof:1.15,turn:8,hd:.4,fov:1.45,scan:.11,tap:1},
+  {re:[.11,.18],err:.011,dec:.13,wob:0,rof:1,turn:16,hd:.74,fov:1.7,scan:.07,tap:1},
+  {re:[.07,.12],err:.005,dec:.09,wob:0,rof:1,turn:24,hd:.88,fov:1.95,scan:.045,tap:1}];
 function newEnt(id,o){const e=Object.assign({id,name:'?',team:0,bot:false,remote:false,ctrl:false,pos:new THREE.Vector3(),vel:new THREE.Vector3(),rp:null,yaw:0,pitch:0,hp:100,armor:0,alive:false,crouch:false,ground:true,
   w:'p9',slots:{1:null,2:'p9',3:'knife'},ammo:{},money:800,k:0,d:0,a:0,sc:0,hs:0,sh:0,ht:0,fc:0,lastFc:0,nextFire:0,reload:0,bloom:0,burst:0,dmgBy:{},model:null,tag:null,loss:0,bought:[],anim:0,stepD:0,tgt:null,nades:{frag:0,flash:0,smoke:0},bq:0,blindT:0,rk0:0},o);
   ents.set(id,e);return e}
@@ -1050,7 +1056,7 @@ function botThink(b,dt){
   if(t&&t.alive){
     const tp=t.rp||t.pos,th=t.crouch?HC:HS;const aimY=tp.y+(b.aimHead?th-.2:th*.62);const eye=b.pos.y+(b.crouch?CEYE:EYE);
     const dx=tp.x-b.pos.x,dz=tp.z-b.pos.z,dh=Math.hypot(dx,dz);
-    const decay=Math.pow(.25-di*.04,dt);b.errX*=decay;b.errY*=decay;
+    const decay=Math.pow(diff.dec,dt);b.errX*=decay;b.errY*=decay;
     const ty=Math.atan2(-dx,-dz)+b.errX,tpi=Math.atan2(aimY-eye,dh)+b.errY;
     const dy=angD(b.yaw,ty),dp=tpi-b.pitch,turn=diff.turn*dt;
     b.yaw+=clamp(dy,-turn,turn);b.pitch+=clamp(dp,-turn,turn);
@@ -1070,6 +1076,7 @@ function botThink(b,dt){
         let gap=60000/w.rpm*(w.auto||w.brst?1:rnd(1,1.3-di*.05));
         if(w.brst){b.bq=(b.bq||0)+1;if(b.bq%w.brst===0)gap=w.bdelay+rnd(0,140)}
         if(w.auto&&diff.tap&&dh>24){gap=Math.max(gap,rnd(200,300));b.burst=0} // tap fire at range
+        gap*=diff.rof;if(diff.wob&&!melee){b.errX+=rnd(-1,1)*diff.wob;b.errY+=rnd(-.6,.6)*diff.wob} // easier bots: slower trigger, shaky aim
         b.nextFire=NOW+gap;b.burst++;
         if(w.auto&&b.burst>rint(5,10)+di*2&&dh>14){b.burst=0;b.pauseT=rnd(.15,.3)}}}
     b.holdYaw=b.yaw;b.path=[];b.lastSeen=tp.clone();
